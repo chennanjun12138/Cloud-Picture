@@ -5,20 +5,20 @@
         <GlobalHeader />
       </a-layout-header>
       <a-layout-content class="content">
-        <router-view />
+        <a-config-provider :locale="zhCN">
+          <router-view />
+        </a-config-provider>
       </a-layout-content>
       <a-layout-footer class="footer">
-        <a href="https://www.codefather.cn" target="_blank">
-              By 程序员南天
-        </a>
+        <a href="https://www.codefather.cn" target="_blank"> By 程序员南天 </a>
       </a-layout-footer>
-
     </a-layout>
   </div>
 </template>
 
 <script setup lang="ts">
-import GlobalHeader from "@/components/GlobalHeader.vue";
+import GlobalHeader from '@/components/GlobalHeader.vue'
+import zhCN from 'ant-design-vue/es/locale/zh_CN'
 </script>
 
 <style scoped>

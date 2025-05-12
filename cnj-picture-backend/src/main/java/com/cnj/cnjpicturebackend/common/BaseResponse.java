@@ -4,7 +4,6 @@ import com.cnj.cnjpicturebackend.exception.ErrorCode;
 import lombok.Data;
 
 import java.io.Serializable;
-
 /**
  * 通用返回类
  */
