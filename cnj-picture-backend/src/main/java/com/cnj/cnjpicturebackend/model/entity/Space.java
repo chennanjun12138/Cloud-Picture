@@ -80,6 +80,4 @@ public class Space implements Serializable {
      */
     private Integer spaceType;
 
-    @TableField(exist = false)
-    private static final long serialVersionUID = 1L;
 }

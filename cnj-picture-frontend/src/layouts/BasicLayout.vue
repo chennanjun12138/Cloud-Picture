@@ -4,11 +4,14 @@
       <a-layout-header class="header">
         <GlobalHeader />
       </a-layout-header>
-      <a-layout-content class="content">
-        <a-config-provider :locale="zhCN">
-          <router-view />
-        </a-config-provider>
-      </a-layout-content>
+      <a-layout>
+        <GlobalSider class="sider" />
+        <a-layout-content class="content">
+          <a-config-provider :locale="zhCN">
+            <router-view />
+          </a-config-provider>
+        </a-layout-content>
+      </a-layout>
       <a-layout-footer class="footer">
         <a href="https://www.codefather.cn" target="_blank"> By 程序员南天 </a>
       </a-layout-footer>
@@ -19,6 +22,7 @@
 <script setup lang="ts">
 import GlobalHeader from '@/components/GlobalHeader.vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
+import GlobalSider from '@/components/GlobalSider.vue'
 </script>
 
 <style scoped>
@@ -42,4 +46,15 @@ import zhCN from 'ant-design-vue/es/locale/zh_CN'
   background: linear-gradient(to right, #fefefe, #fff);
   margin-bottom: 28px;
 }
+#basicLayout .sider {
+  background: #fff;
+  padding-top: 20px;
+  border-right: 0.5px solid #eee;
+}
+
+#basicLayout :deep(.ant-menu-root) {
+  border-bottom: none !important;
+  border-inline-end: none !important;
+}
+
 </style>

@@ -86,7 +86,4 @@ public class User implements Serializable {
      * 会员编号
      */
     private Long vipNumber;
-
-    @TableField(exist = false)
-    private static final long serialVersionUID = 1L;
 }
