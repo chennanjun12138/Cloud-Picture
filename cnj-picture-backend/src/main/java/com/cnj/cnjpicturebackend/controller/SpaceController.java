@@ -9,6 +9,7 @@ import com.cnj.cnjpicturebackend.constant.UserConstant;
 import com.cnj.cnjpicturebackend.exception.BusinessException;
 import com.cnj.cnjpicturebackend.exception.ErrorCode;
 import com.cnj.cnjpicturebackend.exception.ThrowUtils;
+import com.cnj.cnjpicturebackend.manager.auth.SpaceUserAuthManager;
 import com.cnj.cnjpicturebackend.model.dto.space.*;
 import com.cnj.cnjpicturebackend.model.entity.Space;
 import com.cnj.cnjpicturebackend.model.entity.User;
@@ -40,6 +41,8 @@ public class SpaceController {
     @Resource
     private SpaceService spaceService;
 
+    @Resource
+    private SpaceUserAuthManager spaceUserAuthManager;
 
     @PostMapping("/add")
     public BaseResponse<Long> addSpace(@RequestBody SpaceAddRequest spaceAddRequest, HttpServletRequest request) {
@@ -123,9 +126,13 @@ public class SpaceController {
         Space space = spaceService.getById(id);
         ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR);
         SpaceVO spaceVO = spaceService.getSpaceVO(space, request);
+        User loginUser = userService.getLoginUser(request);
+        List<String> permissionList = spaceUserAuthManager.getPermissionList(space, loginUser);
+        spaceVO.setPermissionList(permissionList);
         // 获取封装类
         return ResultUtils.success(spaceVO);
     }
+
 
     /**
      * 分页获取空间列表（仅管理员可用）
