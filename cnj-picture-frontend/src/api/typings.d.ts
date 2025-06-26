@@ -717,4 +717,8 @@ declare namespace API {
     vipExpireTime?: string
     vipNumber?: number
   }
+
+  type VipExchangeRequest = {
+    vipCode?: string
+  }
 }

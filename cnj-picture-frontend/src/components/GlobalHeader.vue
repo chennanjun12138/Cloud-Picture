@@ -82,6 +82,11 @@ const originItems = [
     title: '创建图片',
   },
   {
+    key: '/user_exchange_vip',
+    label: '兑换会员',
+    title: '兑换会员',
+  },
+  {
     key: '/admin/userManage',
     label: '用户管理',
     title: '用户管理',
