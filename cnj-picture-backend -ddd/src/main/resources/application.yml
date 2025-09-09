@@ -43,7 +43,7 @@ spring:
             type: CLASS_BASED
             props:
               strategy: standard
-              algorithmClassName: com.cnj.cnjpicturebackend.manager.sharding.PictureShardingAlgorithm
+              algorithmClassName: com.cnj.cnjpicture.shared.sharding.PictureShardingAlgorithm
   # Redis 配置
   redis:
     database: 0
@@ -84,4 +84,4 @@ knife4j:
       default:
         api-rule: package
         api-rule-resources:
-          - com.cnj.cnjpicturebackend.controller
+          - com.cnj.cnjpicture.controller
