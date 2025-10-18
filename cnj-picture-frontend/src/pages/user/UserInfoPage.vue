@@ -1,6 +1,6 @@
 <template>
   <div id="userLoginPage">
-    <h2 class="title">南天云图库 - 用户信息</h2>
+    <h2 class="title">南天图库 - 用户信息</h2>
     <div class="desc">企业级智能协同云图库</div>
     <a-form :model="formState" name="basic" autocomplete="off" @finish="handleSubmit">
       <!-- ID (隐藏字段) -->

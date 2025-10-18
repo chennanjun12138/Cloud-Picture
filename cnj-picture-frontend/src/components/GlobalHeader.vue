@@ -5,7 +5,7 @@
         <RouterLink to="/">
           <div class="title-bar">
             <img class="logo" src="../assets/logo.jpg" alt="logo" />
-            <div class="title">南天云图库</div>
+            <div class="title">南天图库</div>
           </div>
         </RouterLink>
       </a-col>
