@@ -4,6 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 /**
  * 查询扩图任务响应类
  */
@@ -70,6 +72,38 @@ public class GetOutPaintingTaskResponse {
         private String outputImageUrl;
 
         /**
+         * qwen-image-3.0 的生成结果
+         */
+        private List<Choice> choices;
+
+        /**
+         * 同时兼容旧模型和新模型的图片地址
+         */
+        public String getOutputImageUrl() {
+            if (outputImageUrl != null && !outputImageUrl.isEmpty()) {
+                return outputImageUrl;
+            }
+            if (choices == null || choices.isEmpty()) {
+                return null;
+            }
+            for (Choice choice : choices) {
+                if (choice == null || choice.getMessage() == null) {
+                    continue;
+                }
+                List<Content> contentList = choice.getMessage().getContent();
+                if (contentList == null || contentList.isEmpty()) {
+                    continue;
+                }
+                for (Content content : contentList) {
+                    if (content != null && content.getImage() != null && !content.getImage().isEmpty()) {
+                        return content.getImage();
+                    }
+                }
+            }
+            return null;
+        }
+
+        /**
          * 接口错误码
          * <p>接口成功请求不会返回该参数</p>
          */
@@ -85,6 +119,36 @@ public class GetOutPaintingTaskResponse {
          * 任务指标信息
          */
         private TaskMetrics taskMetrics;
+    }
+
+    /**
+     * 生成结果选项
+     */
+    @Data
+    public static class Choice {
+        private String finishReason;
+        private Message message;
+    }
+
+    /**
+     * 模型返回消息
+     */
+    @Data
+    public static class Message {
+        private String role;
+        private List<Content> content;
+    }
+
+    /**
+     * 消息内容
+     */
+    @Data
+    public static class Content {
+        /**
+         * 生成的图片 URL
+         */
+        private String image;
+        private String type;
     }
 
     /**

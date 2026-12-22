@@ -1,6 +1,5 @@
 package com.cnj.cnjpicturebackend.service.impl;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
@@ -624,14 +623,95 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR));
         // 校验权限，已经改为使用注解鉴权
 //        checkPictureAuth(loginUser, oldPicture);
-        // 构造请求参数
-        CreateOutPaintingTaskRequest taskRequest = new CreateOutPaintingTaskRequest();
+        CreatePictureOutPaintingTaskRequest.Parameters oldParameters = createPictureOutPaintingTaskRequest.getParameters();
+
+        // 构造原图和扩图提示词
+        CreateOutPaintingTaskRequest.Content imageContent = new CreateOutPaintingTaskRequest.Content();
+        imageContent.setImage(picture.getUrl());
+        CreateOutPaintingTaskRequest.Content textContent = new CreateOutPaintingTaskRequest.Content();
+        textContent.setText(buildOutPaintingPrompt(oldParameters));
+
+        // 构造 Qwen 消息输入
+        CreateOutPaintingTaskRequest.Message message = new CreateOutPaintingTaskRequest.Message();
+        message.setRole("user");
+        message.setContent(Arrays.asList(imageContent, textContent));
         CreateOutPaintingTaskRequest.Input input = new CreateOutPaintingTaskRequest.Input();
-        input.setImageUrl(picture.getUrl());
+        input.setMessages(Collections.singletonList(message));
+
+        // 构造新模型参数
+        CreateOutPaintingTaskRequest.Parameters parameters = new CreateOutPaintingTaskRequest.Parameters();
+        parameters.setN(1);
+        parameters.setPromptExtend(true);
+        parameters.setSize(getOutPaintingSize(oldParameters == null ? null : oldParameters.getOutputRatio()));
+        parameters.setWatermark(oldParameters != null && Boolean.TRUE.equals(oldParameters.getAddWatermark()));
+
+        CreateOutPaintingTaskRequest taskRequest = new CreateOutPaintingTaskRequest();
         taskRequest.setInput(input);
-        BeanUtil.copyProperties(createPictureOutPaintingTaskRequest, taskRequest);
+        taskRequest.setParameters(parameters);
         // 创建任务
         return aliYunAiApi.createOutPaintingTask(taskRequest);
+    }
+
+    /**
+     * 构造 qwen-image-3.0 扩图提示词
+     */
+    private String buildOutPaintingPrompt(CreatePictureOutPaintingTaskRequest.Parameters parameters) {
+        StringBuilder prompt = new StringBuilder("保持原图的主体、内容、构图和风格不变，"
+                + "在完整保留原始画面的基础上自然扩展图像，"
+                + "扩展区域要与周围环境、光线、颜色和纹理自然衔接，"
+                + "不要改变原图主体，不要添加无关物体或文字。");
+        if (parameters == null) {
+            return prompt.toString();
+        }
+        if (StrUtil.isNotBlank(parameters.getOutputRatio())) {
+            prompt.append("输出画面的宽高比为").append(parameters.getOutputRatio()).append("。");
+        }
+        if (parameters.getAngle() != null && parameters.getAngle() > 0) {
+            prompt.append("将原图逆时针旋转").append(parameters.getAngle()).append("度后再进行扩图。");
+        }
+        if (parameters.getXScale() != null && parameters.getXScale() > 1.0) {
+            prompt.append("重点向水平方向扩展，目标宽度约为原图的").append(parameters.getXScale()).append("倍。");
+        }
+        if (parameters.getYScale() != null && parameters.getYScale() > 1.0) {
+            prompt.append("重点向垂直方向扩展，目标高度约为原图的").append(parameters.getYScale()).append("倍。");
+        }
+        appendOffsetPrompt(prompt, "顶部", parameters.getTopOffset());
+        appendOffsetPrompt(prompt, "底部", parameters.getBottomOffset());
+        appendOffsetPrompt(prompt, "左侧", parameters.getLeftOffset());
+        appendOffsetPrompt(prompt, "右侧", parameters.getRightOffset());
+        if (Boolean.TRUE.equals(parameters.getBestQuality())) {
+            prompt.append("使用高质量生成，保证画面细节清晰、自然。");
+        }
+        return prompt.toString();
+    }
+
+    private void appendOffsetPrompt(StringBuilder prompt, String direction, Integer offset) {
+        if (offset != null && offset > 0) {
+            prompt.append("向画面").append(direction).append("扩展约").append(offset).append("像素的内容。");
+        }
+    }
+
+    /**
+     * 将旧版宽高比转换为 qwen-image-3.0 支持的 size
+     */
+    private String getOutPaintingSize(String outputRatio) {
+        if (StrUtil.isBlank(outputRatio)) {
+            return null;
+        }
+        switch (outputRatio) {
+            case "1:1":
+                return "1024*1024";
+            case "3:4":
+                return "1152*1536";
+            case "4:3":
+                return "1536*1152";
+            case "9:16":
+                return "1152*2048";
+            case "16:9":
+                return "2048*1152";
+            default:
+                return null;
+        }
     }
 
 
