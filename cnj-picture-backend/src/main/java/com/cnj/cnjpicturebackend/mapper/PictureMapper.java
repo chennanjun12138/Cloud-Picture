@@ -2,6 +2,8 @@ package com.cnj.cnjpicturebackend.mapper;
 
 import com.cnj.cnjpicturebackend.model.entity.Picture;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 /**
 * @author Administrator
@@ -11,8 +13,19 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 */
 public interface PictureMapper extends BaseMapper<Picture> {
 
+    @Update("UPDATE picture SET likeCount = likeCount + 1 " +
+            "WHERE id = #{pictureId} AND spaceId IS NULL AND reviewStatus = 1 AND isDelete = 0")
+    int incrementLikeCount(@Param("pictureId") Long pictureId);
+
+    @Update("UPDATE picture SET likeCount = GREATEST(likeCount - 1, 0) " +
+            "WHERE id = #{pictureId} AND spaceId IS NULL AND reviewStatus = 1 AND isDelete = 0")
+    int decrementLikeCount(@Param("pictureId") Long pictureId);
+
+    @Update("UPDATE picture SET favoriteCount = favoriteCount + 1 " +
+            "WHERE id = #{pictureId} AND spaceId IS NULL AND reviewStatus = 1 AND isDelete = 0")
+    int incrementFavoriteCount(@Param("pictureId") Long pictureId);
+
+    @Update("UPDATE picture SET favoriteCount = GREATEST(favoriteCount - 1, 0) " +
+            "WHERE id = #{pictureId} AND spaceId IS NULL AND reviewStatus = 1 AND isDelete = 0")
+    int decrementFavoriteCount(@Param("pictureId") Long pictureId);
 }
-
-
-
-

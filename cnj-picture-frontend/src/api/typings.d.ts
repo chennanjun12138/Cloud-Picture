@@ -119,6 +119,12 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponsePictureInteractionStatus_ = {
+    code?: number
+    data?: PictureInteractionStatus
+    message?: string
+  }
+
   type BaseResponsePicture_ = {
     code?: number
     data?: Picture
@@ -200,6 +206,11 @@ declare namespace API {
     requestId?: string
   }
 
+  type getPictureInteractionStatusUsingGETParams = {
+    /** pictureId */
+    pictureId: number
+  }
+
   type getPictureByIdUsingGETParams = {
     /** id */
     id?: number
@@ -267,6 +278,13 @@ declare namespace API {
     taskId?: string
     taskMetrics?: TaskMetrics
     taskStatus?: string
+  }
+
+  type PageRequest = {
+    current?: number
+    pageSize?: number
+    sortField?: string
+    sortOrder?: string
   }
 
   type PagePicture_ = {
@@ -349,6 +367,24 @@ declare namespace API {
     userId?: number
   }
 
+  type PictureFavoriteRequest = {
+    pictureId: number
+    favorite: boolean
+  }
+
+  type PictureInteractionStatus = {
+    pictureId?: number
+    hasLiked?: boolean
+    hasFavorited?: boolean
+    likeCount?: number
+    favoriteCount?: number
+  }
+
+  type PictureLikeRequest = {
+    pictureId: number
+    liked: boolean
+  }
+
   type PictureEditByBatchRequest = {
     category?: string
     nameRule?: string
@@ -426,6 +462,10 @@ declare namespace API {
 
   type PictureVO = {
     category?: string
+    favoriteCount?: number
+    hasFavorited?: boolean
+    hasLiked?: boolean
+    likeCount?: number
     createTime?: string
     editTime?: string
     id?: number

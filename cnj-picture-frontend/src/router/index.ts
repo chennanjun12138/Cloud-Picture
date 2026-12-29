@@ -16,6 +16,8 @@ import SearchPicturePage from '@/pages/SearchPicturePage.vue'
 import SpaceAnalyzePage from '@/pages/SpaceAnalyzePage.vue'
 import SpaceUserManagePage from '@/pages/admin/SpaceUserManagePage.vue'
 import UserExchangeVipPage from '@/pages/UserExchangeVipPage.vue'
+import MyLikePicturePage from '@/pages/MyLikePicturePage.vue'
+import MyFavoritePicturePage from '@/pages/MyFavoritePicturePage.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -75,6 +77,16 @@ const router = createRouter({
       name: '图片详情',
       component: PictureDetailPage,
       props: true,
+    },
+    {
+      path: '/my/likes',
+      name: '我的点赞',
+      component: MyLikePicturePage,
+    },
+    {
+      path: '/my/favorites',
+      name: '我的收藏',
+      component: MyFavoritePicturePage,
     },
     {
       path: '/my_space',

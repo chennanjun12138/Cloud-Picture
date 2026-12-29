@@ -18,7 +18,13 @@
 <script lang="ts" setup>
 // 菜单列表
 import { useRouter } from 'vue-router'
-import { UserOutlined,PictureOutlined,TeamOutlined } from '@ant-design/icons-vue'
+import {
+  LikeOutlined,
+  PictureOutlined,
+  StarOutlined,
+  TeamOutlined,
+  UserOutlined,
+} from '@ant-design/icons-vue'
 import { computed, h, ref, watchEffect } from 'vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { SPACE_TYPE_ENUM } from '@/constants/space'
@@ -31,6 +37,16 @@ const fixedMenuItems = [
     key: '/',
     label: '公共图库',
     icon: () => h(PictureOutlined),
+  },
+  {
+    key: '/my/likes',
+    label: '我的点赞',
+    icon: () => h(LikeOutlined),
+  },
+  {
+    key: '/my/favorites',
+    label: '我的收藏',
+    icon: () => h(StarOutlined),
   },
   {
     key: '/my_space',

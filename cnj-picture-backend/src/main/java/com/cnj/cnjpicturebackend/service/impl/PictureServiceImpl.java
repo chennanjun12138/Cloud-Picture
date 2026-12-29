@@ -26,6 +26,7 @@ import com.cnj.cnjpicturebackend.model.entity.User;
 import com.cnj.cnjpicturebackend.model.enums.PictureReviewStatusEnum;
 import com.cnj.cnjpicturebackend.model.vo.PictureVO;
 import com.cnj.cnjpicturebackend.model.vo.UserVO;
+import com.cnj.cnjpicturebackend.service.PictureInteractionService;
 import com.cnj.cnjpicturebackend.service.PictureService;
 import com.cnj.cnjpicturebackend.mapper.PictureMapper;
 import com.cnj.cnjpicturebackend.service.SpaceService;
@@ -65,6 +66,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     private FileManager fileManager;
     @Resource
     private UserService userService;
+
+    @Resource
+    private PictureInteractionService pictureInteractionService;
     @Resource
     private FilePictureUpload filePictureUpload;
 
@@ -82,6 +86,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     @Resource
     private AliYunAiApi aliYunAiApi;
+
     @Override
     public void validPicture(Picture picture) {
         ThrowUtils.throwIf(picture == null, ErrorCode.PARAMS_ERROR);
@@ -229,6 +234,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             UserVO userVO = userService.getUserVO(user);
             pictureVO.setUser(userVO);
         }
+        fillInteractionStatus(Collections.singletonList(pictureVO), getLoginUserOrNull(request));
         return pictureVO;
     }
 
@@ -258,10 +264,47 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
             pictureVO.setUser(userService.getUserVO(user));
         });
+        fillInteractionStatus(pictureVOList, getLoginUserOrNull(request));
         pictureVOPage.setRecords(pictureVOList);
         return pictureVOPage;
     }
 
+
+    /**
+     * 批量填充当前用户的点赞、收藏状态，避免逐条查询。
+     */
+    private void fillInteractionStatus(List<PictureVO> pictureVOList, User loginUser) {
+        if (CollUtil.isEmpty(pictureVOList) || loginUser == null || loginUser.getId() == null) {
+            return;
+        }
+        List<Long> pictureIdList = pictureVOList.stream()
+                .map(PictureVO::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (pictureIdList.isEmpty()) {
+            return;
+        }
+        Set<Long> likedPictureIds = pictureInteractionService.getLikedPictureIds(
+                loginUser.getId(), pictureIdList);
+        Set<Long> favoritedPictureIds = pictureInteractionService.getFavoritedPictureIds(
+                loginUser.getId(), pictureIdList);
+        pictureVOList.forEach(pictureVO -> {
+            Long pictureId = pictureVO.getId();
+            pictureVO.setHasLiked(likedPictureIds.contains(pictureId));
+            pictureVO.setHasFavorited(favoritedPictureIds.contains(pictureId));
+        });
+    }
+
+    private User getLoginUserOrNull(HttpServletRequest request) {
+        try {
+            return userService.getLoginUser(request);
+        } catch (BusinessException e) {
+            if (e.getCode() == ErrorCode.NOT_LOGIN_ERROR.getCode()) {
+                return null;
+            }
+            throw e;
+        }
+    }
 
     @Override
     public QueryWrapper<Picture> getQueryWrapper(PictureQueryRequest pictureQueryRequest) {

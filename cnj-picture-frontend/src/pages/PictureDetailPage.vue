@@ -62,6 +62,34 @@
           </a-descriptions>
           <!-- 图片操作 -->
           <a-space wrap>
+            <template v-if="picture.id && picture.spaceId == null">
+              <a-button
+                class="interaction-button"
+                :class="{ 'like-active': picture.hasLiked }"
+                :loading="likeLoading"
+                :disabled="favoriteLoading"
+                @click="() => doInteraction('like')"
+              >
+                <template #icon>
+                  <LikeFilled v-if="picture.hasLiked" />
+                  <LikeOutlined v-else />
+                </template>
+                点赞 {{ picture.likeCount ?? 0 }}
+              </a-button>
+              <a-button
+                class="interaction-button"
+                :class="{ 'favorite-active': picture.hasFavorited }"
+                :loading="favoriteLoading"
+                :disabled="likeLoading"
+                @click="() => doInteraction('favorite')"
+              >
+                <template #icon>
+                  <StarFilled v-if="picture.hasFavorited" />
+                  <StarOutlined v-else />
+                </template>
+                收藏 {{ picture.favoriteCount ?? 0 }}
+              </a-button>
+            </template>
             <a-button type="primary" @click="doDownload">
               免费下载
               <template #icon>
@@ -86,7 +114,7 @@
         </a-card>
       </a-col>
     </a-row>
-    <ShareModal ref="shareModalRef" :link="shareLink" />
+    <ShareModal ref="shareModalRef" title="分享图片" :link="shareLink" />
   </div>
 </template>
 
@@ -94,12 +122,21 @@
 import { computed, h, onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { deletePictureUsingPost, getPictureVoByIdUsingGet } from '@/api/pictureController'
+import {
+  favoritePictureUsingPost,
+  getPictureInteractionStatusUsingGet,
+  likePictureUsingPost,
+} from '@/api/pictureInteractionController'
 import { downloadImage, formatSize, toHexColor } from '@/utils'
 import {
   DeleteOutlined,
   DownloadOutlined,
   EditOutlined,
+  LikeFilled,
+  LikeOutlined,
   ShareAltOutlined,
+  StarFilled,
+  StarOutlined,
 } from '@ant-design/icons-vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { useRouter } from 'vue-router'
@@ -110,6 +147,8 @@ const props = defineProps<{
 }>()
 const picture = ref<API.PictureVO>({})
 const loginUserStore = useLoginUserStore()
+const likeLoading = ref(false)
+const favoriteLoading = ref(false)
 
 // 通用权限检查函数
 function createPermissionChecker(permission: string) {
@@ -153,14 +192,88 @@ const doDownload = () => {
   downloadImage(picture.value.url)
 }
 
+type InteractionType = 'like' | 'favorite'
+
+// 点赞、收藏乐观更新，失败时恢复原状态
+const doInteraction = async (type: InteractionType) => {
+  const pictureId = picture.value.id
+  const loading = type === 'like' ? likeLoading : favoriteLoading
+  if (pictureId === undefined || loading.value || likeLoading.value || favoriteLoading.value) {
+    return
+  }
+
+  const previousActive =
+    type === 'like' ? picture.value.hasLiked : picture.value.hasFavorited
+  const previousCount = type === 'like' ? picture.value.likeCount : picture.value.favoriteCount
+  const nextActive = !(previousActive ?? false)
+  const nextCount = Math.max(0, (previousCount ?? 0) + (nextActive ? 1 : -1))
+
+  loading.value = true
+  if (type === 'like') {
+    picture.value.hasLiked = nextActive
+    picture.value.likeCount = nextCount
+  } else {
+    picture.value.hasFavorited = nextActive
+    picture.value.favoriteCount = nextCount
+  }
+
+  try {
+    const res =
+      type === 'like'
+        ? await likePictureUsingPost({ pictureId, liked: nextActive })
+        : await favoritePictureUsingPost({ pictureId, favorite: nextActive })
+    if (res.data.code !== 0 || res.data.data !== nextActive) {
+      throw new Error(res.data.message || '服务器操作失败')
+    }
+  } catch (error: unknown) {
+    if (type === 'like') {
+      picture.value.hasLiked = previousActive
+      picture.value.likeCount = previousCount
+    } else {
+      picture.value.hasFavorited = previousActive
+      picture.value.favoriteCount = previousCount
+    }
+    const errorMessage = error instanceof Error ? error.message : '未知错误'
+    message.error(`${type === 'like' ? '点赞' : '收藏'}失败：${errorMessage}`)
+  } finally {
+    loading.value = false
+  }
+}
+
+// 获取公共图片的互动状态
+const fetchPictureInteractionStatus = async (pictureId: number) => {
+  try {
+    const res = await getPictureInteractionStatusUsingGet({ pictureId })
+    if (res.data.code === 0 && res.data.data) {
+      picture.value = {
+        ...picture.value,
+        ...res.data.data,
+      }
+    } else {
+      message.error('获取图片互动状态失败，' + res.data.message)
+    }
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : '未知错误'
+    message.error('获取图片互动状态失败：' + errorMessage)
+  }
+}
+
 // 获取图片详情
 const fetchPictureDetail = async () => {
   try {
+    const pictureId = Number(props.id)
+    if (!Number.isFinite(pictureId)) {
+      message.error('图片 id 无效')
+      return
+    }
     const res = await getPictureVoByIdUsingGet({
-      id: props.id,
+      id: pictureId,
     })
     if (res.data.code === 0 && res.data.data) {
       picture.value = res.data.data
+      if (picture.value.id !== undefined && picture.value.spaceId == null) {
+        await fetchPictureInteractionStatus(picture.value.id)
+      }
     } else {
       message.error('获取图片详情失败，' + res.data.message)
     }
@@ -171,7 +284,7 @@ const fetchPictureDetail = async () => {
 // ----- 分享操作 ----
 const shareModalRef = ref()
 // 分享链接
-const shareLink = ref<string>()
+const shareLink = ref('')
 // 分享
 const doShare = () => {
 
@@ -190,5 +303,17 @@ onMounted(() => {
 <style scoped>
 #pictureDetailPage {
   margin-bottom: 16px;
+}
+
+.interaction-button.like-active {
+  color: #1677ff;
+  border-color: #1677ff;
+  background: #e6f4ff;
+}
+
+.interaction-button.favorite-active {
+  color: #fa8c16;
+  border-color: #fa8c16;
+  background: #fff7e6;
 }
 </style>

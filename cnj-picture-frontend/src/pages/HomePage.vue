@@ -30,7 +30,7 @@
     </div>
 
     <!-- 图片列表 -->
-    <PictureList :dataList="dataList" :loading="loading" />
+    <PictureList :dataList="dataList" :loading="loading" :showInteraction="true" />
     <a-pagination
       style="text-align: right"
       v-model:current="searchParams.current"
@@ -45,16 +45,15 @@
 
 <script setup lang="ts">
 // 数据
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import {
   listPictureTagCategoryUsingGet,
   listPictureVoByPageUsingPost,
 } from '@/api/pictureController'
 import { message } from 'ant-design-vue'
-import { useRouter } from 'vue-router'
 import PictureList from '@/components/PictureList.vue'
 
-const dataList = ref([])
+const dataList = ref<API.PictureVO[]>([])
 const total = ref(0)
 const loading = ref(true)
 
@@ -82,7 +81,7 @@ const doSearch = () => {
 const categoryList = ref<string[]>([])
 const selectedCategory = ref<string>('all')
 const tagList = ref<string[]>([])
-const selectedTagList = ref<string[]>([])
+const selectedTagList = ref<boolean[]>([])
 
 // 获取标签和分类选项
 const getTagCategoryOptions = async () => {
@@ -104,7 +103,7 @@ onMounted(() => {
 const fetchData = async () => {
   loading.value = true
   // 转换搜索参数
-  const params = {
+  const params: API.PictureQueryRequest = {
     ...searchParams,
     tags: [],
   }
@@ -113,7 +112,7 @@ const fetchData = async () => {
   }
   selectedTagList.value.forEach((useTag, index) => {
     if (useTag) {
-      params.tags.push(tagList.value[index])
+      params.tags?.push(tagList.value[index])
     }
   })
   const res = await listPictureVoByPageUsingPost(params)
@@ -131,13 +130,6 @@ onMounted(() => {
   fetchData()
 })
 
-const router = useRouter()
-// 跳转至图片详情
-const doClickPicture = (picture) => {
-  router.push({
-    path: `/picture/${picture.id}`,
-  })
-}
 </script>
 
 <style scoped>

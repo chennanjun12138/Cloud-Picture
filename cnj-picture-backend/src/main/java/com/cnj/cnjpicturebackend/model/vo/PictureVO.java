@@ -104,6 +104,26 @@ public class PictureVO implements Serializable {
     private Date updateTime;
 
     /**
+     * 点赞数
+     */
+    private Long likeCount = 0L;
+
+    /**
+     * 收藏数
+     */
+    private Long favoriteCount = 0L;
+
+    /**
+     * 当前用户是否已点赞
+     */
+    private Boolean hasLiked = false;
+
+    /**
+     * 当前用户是否已收藏
+     */
+    private Boolean hasFavorited = false;
+
+    /**
      * 创建用户信息
      */
     private UserVO user;

@@ -29,6 +29,42 @@
                 </a-flex>
               </template>
             </a-card-meta>
+            <div
+              v-if="showInteraction && picture.spaceId == null"
+              class="picture-interaction"
+              @click="$event.stopPropagation()"
+            >
+              <a-button
+                type="text"
+                size="small"
+                class="interaction-button"
+                :class="{ 'is-active': picture.hasLiked }"
+                :disabled="isInteractionPending(picture.id)"
+                title="点赞"
+                @click.stop="doInteraction(picture, 'like')"
+              >
+                <template #icon>
+                  <LikeFilled v-if="picture.hasLiked" />
+                  <LikeOutlined v-else />
+                </template>
+                {{ picture.likeCount ?? 0 }}
+              </a-button>
+              <a-button
+                type="text"
+                size="small"
+                class="interaction-button favorite-button"
+                :class="{ 'is-active': picture.hasFavorited }"
+                :disabled="isInteractionPending(picture.id)"
+                title="收藏"
+                @click.stop="doInteraction(picture, 'favorite')"
+              >
+                <template #icon>
+                  <StarFilled v-if="picture.hasFavorited" />
+                  <StarOutlined v-else />
+                </template>
+                {{ picture.favoriteCount ?? 0 }}
+              </a-button>
+            </div>
             <template v-if="showOp" #actions>
               <search-outlined @click="(e) => doSearch(picture, e)" />
               <share-alt-outlined @click="(e) => doShare(picture, e)" />
@@ -39,7 +75,7 @@
         </a-list-item>
       </template>
     </a-list>
-    <ShareModal ref="shareModalRef" :link="shareLink" />
+    <ShareModal ref="shareModalRef" title="分享图片" :link="shareLink" />
   </div>
 </template>
 
@@ -48,11 +84,19 @@ import { useRouter } from 'vue-router'
 import {
   DeleteOutlined,
   EditOutlined,
+  LikeFilled,
+  LikeOutlined,
   SearchOutlined,
   ShareAltOutlined,
+  StarFilled,
+  StarOutlined,
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import { deletePictureUsingPost } from '@/api/pictureController'
+import {
+  favoritePictureUsingPost,
+  likePictureUsingPost,
+} from '@/api/pictureInteractionController'
 import ShareModal from '@/components/ShareModal.vue'
 import { ref } from 'vue'
 
@@ -60,6 +104,7 @@ interface Props {
   dataList?: API.PictureVO[]
   loading?: boolean
   showOp?: boolean
+  showInteraction?: boolean
   canEdit?: boolean
   canDelete?: boolean
   onReload?: () => void
@@ -69,6 +114,7 @@ const props = withDefaults(defineProps<Props>(), {
   dataList: () => [],
   loading: false,
   showOp: false,
+  showInteraction: false,
   canEdit: false,
   canDelete: false,
 })
@@ -82,14 +128,14 @@ const doClickPicture = (picture: API.PictureVO) => {
 }
 
 // 搜索
-const doSearch = (picture, e) => {
+const doSearch = (picture: API.PictureVO, e: Event) => {
   // 阻止冒泡
   e.stopPropagation()
   // 打开新的页面
   window.open(`/search_picture?pictureId=${picture.id}`)
 }
 // 编辑
-const doEdit = (picture, e) => {
+const doEdit = (picture: API.PictureVO, e: Event) => {
   // 阻止冒泡
   e.stopPropagation()
   // 跳转时一定要携带 spaceId
@@ -103,7 +149,7 @@ const doEdit = (picture, e) => {
 }
 
 // 删除数据
-const doDelete = async (picture, e) => {
+const doDelete = async (picture: API.PictureVO, e: Event) => {
   // 阻止冒泡
   e.stopPropagation()
   const id = picture.id
@@ -119,10 +165,69 @@ const doDelete = async (picture, e) => {
     message.error('删除失败')
   }
 }
+type InteractionType = 'like' | 'favorite'
+
+// 同一张图片的点赞、收藏请求处理期间禁止重复操作
+const interactionPending = ref<Set<number>>(new Set())
+const isInteractionPending = (pictureId?: number) => {
+  return pictureId !== undefined && interactionPending.value.has(pictureId)
+}
+
+const doInteraction = async (picture: API.PictureVO, type: InteractionType) => {
+  const pictureId = picture.id
+  if (pictureId === undefined || isInteractionPending(pictureId)) {
+    return
+  }
+
+  const previousActive = type === 'like' ? picture.hasLiked : picture.hasFavorited
+  const previousCount = type === 'like' ? picture.likeCount : picture.favoriteCount
+  const nextActive = !(previousActive ?? false)
+  const nextCount = Math.max(0, (previousCount ?? 0) + (nextActive ? 1 : -1))
+
+  interactionPending.value = new Set(interactionPending.value).add(pictureId)
+  // 乐观更新
+  if (type === 'like') {
+    picture.hasLiked = nextActive
+    picture.likeCount = nextCount
+  } else {
+    picture.hasFavorited = nextActive
+    picture.favoriteCount = nextCount
+  }
+
+  try {
+    const res =
+      type === 'like'
+        ? await likePictureUsingPost({ pictureId, liked: nextActive })
+        : await favoritePictureUsingPost({ pictureId, favorite: nextActive })
+    if (res.data.code !== 0 || res.data.data !== nextActive) {
+      throw new Error(res.data.message || '服务器操作失败')
+    }
+    // 我的点赞/收藏列表在取消后刷新，移除已取消的图片
+    if (!nextActive) {
+      props.onReload?.()
+    }
+  } catch (error: unknown) {
+    // 请求失败时回滚
+    if (type === 'like') {
+      picture.hasLiked = previousActive
+      picture.likeCount = previousCount
+    } else {
+      picture.hasFavorited = previousActive
+      picture.favoriteCount = previousCount
+    }
+    const errorMessage = error instanceof Error ? error.message : '未知错误'
+    message.error(`${type === 'like' ? '点赞' : '收藏'}失败：${errorMessage}`)
+  } finally {
+    const nextPending = new Set(interactionPending.value)
+    nextPending.delete(pictureId)
+    interactionPending.value = nextPending
+  }
+}
+
 // 分享弹窗引用
 const shareModalRef = ref()
 // 分享链接
-const shareLink = ref<string>()
+const shareLink = ref('')
 
 // 分享
 const doShare = (picture: API.PictureVO, e: Event) => {
@@ -134,4 +239,20 @@ const doShare = (picture: API.PictureVO, e: Event) => {
 }
 </script>
 
-<style scoped></style>
+<style scoped>
+.picture-interaction {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px 0;
+}
+
+.interaction-button.is-active {
+  color: #1677ff;
+  background: #e6f4ff;
+}
+
+.favorite-button.is-active {
+  color: #fa8c16;
+  background: #fff7e6;
+}
+</style>

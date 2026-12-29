@@ -126,6 +126,16 @@ public class Picture implements Serializable {
     private Long spaceId;
 
     /**
+     * 点赞数
+     */
+    private Long likeCount = 0L;
+
+    /**
+     * 收藏数
+     */
+    private Long favoriteCount = 0L;
+
+    /**
      * 图片主色调
      */
     private String picColor;

@@ -5,6 +5,7 @@
 import * as fileController from './fileController'
 import * as mainController from './mainController'
 import * as pictureController from './pictureController'
+import * as pictureInteractionController from './pictureInteractionController'
 import * as spaceController from './spaceController'
 import * as spaceAnalyzeController from './spaceAnalyzeController'
 import * as spaceUserController from './spaceUserController'
@@ -13,6 +14,7 @@ export default {
   fileController,
   mainController,
   pictureController,
+  pictureInteractionController,
   spaceController,
   spaceAnalyzeController,
   spaceUserController,
