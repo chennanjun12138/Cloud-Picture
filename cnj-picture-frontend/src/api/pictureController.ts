@@ -296,3 +296,18 @@ export async function uploadPictureByUrlUsingPost(
     ...(options || {}),
   })
 }
+
+/** downloadPicture GET /api/picture/download */
+export async function downloadPictureUsingGet(
+  params: API.downloadPictureUsingGETParams,
+  options?: { [key: string]: any }
+) {
+  return request<Blob>('/api/picture/download', {
+    method: 'GET',
+    params: {
+      ...params,
+    },
+    responseType: 'blob',
+    ...(options || {}),
+  })
+}

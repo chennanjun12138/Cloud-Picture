@@ -2,6 +2,8 @@ package com.cnj.cnjpicturebackend.manager;
 
 import cn.hutool.core.io.FileUtil;
 import com.cnj.cnjpicturebackend.config.CosClientConfig;
+import com.cnj.cnjpicturebackend.exception.BusinessException;
+import com.cnj.cnjpicturebackend.exception.ErrorCode;
 import com.qcloud.cos.COSClient;
 import com.qcloud.cos.model.COSObject;
 import com.qcloud.cos.model.GetObjectRequest;
@@ -44,6 +46,26 @@ public class CosManager {
     public COSObject getObject(String key) {
         GetObjectRequest getObjectRequest = new GetObjectRequest(cosClientConfig.getBucket(), key);
         return cosClient.getObject(getObjectRequest);
+    }
+
+    /**
+     * 根据当前 Bucket 的图片 URL 下载对象，防止客户端传入任意对象 Key。
+     */
+    public COSObject getObjectByUrl(String url) {
+        String host = cosClientConfig.getHost();
+        if (host == null || url == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址无效");
+        }
+        String urlPrefix = host.endsWith("/") ? host : host + "/";
+        if (!url.startsWith(urlPrefix)) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "图片地址不属于当前对象存储");
+        }
+        // 仅移除 host + '/'，历史 URL 中额外的 '/' 是对象 Key 的一部分，必须保留。
+        String key = url.substring(urlPrefix.length());
+        if (key.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址无效");
+        }
+        return getObject(key);
     }
 
     /**

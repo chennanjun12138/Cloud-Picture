@@ -63,6 +63,7 @@
       :dataList="dataList"
       :loading="loading"
       :showOp="true"
+      :showInteraction="true"
       :canEdit="canEditPicture"
       :canDelete="canDeletePicture"
       :onReload="fetchData"

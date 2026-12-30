@@ -211,6 +211,11 @@ declare namespace API {
     pictureId: number
   }
 
+  type downloadPictureUsingGETParams = {
+    /** id */
+    id: number
+  }
+
   type getPictureByIdUsingGETParams = {
     /** id */
     id?: number
@@ -223,7 +228,7 @@ declare namespace API {
 
   type getPictureVOByIdUsingGETParams = {
     /** id */
-    id?: number
+    id?: string | number
   }
 
   type getSpaceByIdUsingGETParams = {
@@ -462,6 +467,8 @@ declare namespace API {
 
   type PictureVO = {
     category?: string
+    viewCount?: number
+    downloadCount?: number
     favoriteCount?: number
     hasFavorited?: boolean
     hasLiked?: boolean

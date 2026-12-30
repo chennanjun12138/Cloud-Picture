@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS picture_stat_sync_record;
+DROP TABLE IF EXISTS user;
 DROP TABLE IF EXISTS picture_like;
 DROP TABLE IF EXISTS picture_favorite;
 DROP TABLE IF EXISTS picture;
@@ -27,7 +29,9 @@ CREATE TABLE picture (
     spaceId BIGINT,
     picColor VARCHAR(16),
     likeCount BIGINT DEFAULT 0 NOT NULL,
-    favoriteCount BIGINT DEFAULT 0 NOT NULL
+    favoriteCount BIGINT DEFAULT 0 NOT NULL,
+    viewCount BIGINT DEFAULT 0 NOT NULL,
+    downloadCount BIGINT DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE picture_like (
@@ -49,3 +53,32 @@ CREATE TABLE picture_favorite (
 );
 CREATE INDEX idx_picture_favorite_pictureId ON picture_favorite (pictureId);
 CREATE INDEX idx_picture_favorite_user_createTime ON picture_favorite (userId, createTime);
+
+CREATE TABLE user (
+    id BIGINT PRIMARY KEY,
+    userAccount VARCHAR(256),
+    userPassword VARCHAR(512),
+    userName VARCHAR(256),
+    userAvatar VARCHAR(1024),
+    userProfile VARCHAR(512),
+    userRole VARCHAR(256),
+    editTime DATETIME,
+    createTime DATETIME,
+    updateTime DATETIME,
+    isDelete TINYINT DEFAULT 0 NOT NULL,
+    vipExpireTime DATETIME,
+    vipCode VARCHAR(128),
+    vipNumber BIGINT
+);
+
+CREATE TABLE picture_stat_sync_record (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    batchId VARCHAR(64) NOT NULL,
+    statType VARCHAR(16) NOT NULL,
+    pictureId BIGINT NOT NULL,
+    delta BIGINT NOT NULL,
+    createTime DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT uk_picture_stat_sync_batch UNIQUE (batchId, statType, pictureId)
+);
+CREATE INDEX idx_picture_stat_sync_pictureId ON picture_stat_sync_record (pictureId);
+CREATE INDEX idx_picture_stat_sync_createTime ON picture_stat_sync_record (createTime);

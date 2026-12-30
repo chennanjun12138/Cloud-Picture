@@ -30,10 +30,19 @@
               </template>
             </a-card-meta>
             <div
-              v-if="showInteraction && picture.spaceId == null"
+              v-if="showInteraction"
               class="picture-interaction"
               @click="$event.stopPropagation()"
             >
+              <span class="picture-stat" title="浏览量">
+                <EyeOutlined />
+                {{ picture.viewCount ?? 0 }}
+              </span>
+              <span class="picture-stat" title="下载量">
+                <DownloadOutlined />
+                {{ picture.downloadCount ?? 0 }}
+              </span>
+              <template v-if="picture.spaceId == null">
               <a-button
                 type="text"
                 size="small"
@@ -64,6 +73,7 @@
                 </template>
                 {{ picture.favoriteCount ?? 0 }}
               </a-button>
+              </template>
             </div>
             <template v-if="showOp" #actions>
               <search-outlined @click="(e) => doSearch(picture, e)" />
@@ -83,7 +93,9 @@
 import { useRouter } from 'vue-router'
 import {
   DeleteOutlined,
+  DownloadOutlined,
   EditOutlined,
+  EyeOutlined,
   LikeFilled,
   LikeOutlined,
   SearchOutlined,
@@ -242,8 +254,17 @@ const doShare = (picture: API.PictureVO, e: Event) => {
 <style scoped>
 .picture-interaction {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 8px 12px 0;
+}
+
+.picture-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgb(0 0 0 / 45%);
+  font-size: 13px;
 }
 
 .interaction-button.is-active {

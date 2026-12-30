@@ -124,6 +124,16 @@ public class PictureVO implements Serializable {
     private Boolean hasFavorited = false;
 
     /**
+     * 浏览量
+     */
+    private Long viewCount = 0L;
+
+    /**
+     * 下载量
+     */
+    private Long downloadCount = 0L;
+
+    /**
      * 创建用户信息
      */
     private UserVO user;

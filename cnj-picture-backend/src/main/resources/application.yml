@@ -85,3 +85,13 @@ knife4j:
         api-rule: package
         api-rule-resources:
           - com.cnj.cnjpicturebackend.controller
+
+# 图片浏览量、下载量统计
+picture:
+  stats:
+    # 同一登录用户或匿名 Session 对同一图片的统计去重时间，默认 10 分钟
+    view-dedup-seconds: ${PICTURE_VIEW_DEDUP_SECONDS:600}
+    download-dedup-seconds: ${PICTURE_DOWNLOAD_DEDUP_SECONDS:600}
+    # Redis 增量批量同步到 MySQL 的周期
+    sync-delay-ms: ${PICTURE_STATS_SYNC_DELAY_MS:3000}
+    sync-initial-delay-ms: ${PICTURE_STATS_SYNC_INITIAL_DELAY_MS:1000}

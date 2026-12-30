@@ -16,19 +16,19 @@ import com.cnj.cnjpicturebackend.constant.UserConstant;
 import com.cnj.cnjpicturebackend.exception.BusinessException;
 import com.cnj.cnjpicturebackend.exception.ErrorCode;
 import com.cnj.cnjpicturebackend.exception.ThrowUtils;
-import com.cnj.cnjpicturebackend.manager.auth.SpaceUserAuthManager;
 import com.cnj.cnjpicturebackend.manager.auth.StpKit;
 import com.cnj.cnjpicturebackend.manager.auth.annotation.SaSpaceCheckPermission;
 import com.cnj.cnjpicturebackend.manager.auth.model.SpaceUserPermissionConstant;
 import com.cnj.cnjpicturebackend.model.dto.picture.*;
 import com.cnj.cnjpicturebackend.model.entity.Picture;
-import com.cnj.cnjpicturebackend.model.entity.Space;
 import com.cnj.cnjpicturebackend.model.entity.User;
 import com.cnj.cnjpicturebackend.model.enums.PictureReviewStatusEnum;
 import com.cnj.cnjpicturebackend.model.vo.PictureTagCategory;
 import com.cnj.cnjpicturebackend.model.vo.PictureVO;
+import com.cnj.cnjpicturebackend.service.PictureAccessService;
+import com.cnj.cnjpicturebackend.service.PictureDownloadService;
 import com.cnj.cnjpicturebackend.service.PictureService;
-import com.cnj.cnjpicturebackend.service.SpaceService;
+import com.cnj.cnjpicturebackend.service.PictureStatsService;
 import com.cnj.cnjpicturebackend.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -37,6 +37,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -55,13 +57,16 @@ public class PictureController {
     private PictureService pictureService;
 
     @Resource
-    private SpaceService spaceService;
-
-    @Resource
     private AliYunAiApi aliYunAiApi;
 
     @Resource
-    private SpaceUserAuthManager spaceUserAuthManager;
+    private PictureAccessService pictureAccessService;
+
+    @Resource
+    private PictureStatsService pictureStatsService;
+
+    @Resource
+    private PictureDownloadService pictureDownloadService;
     /**
      * 上传图片（可重新上传）
      */
@@ -153,25 +158,34 @@ public class PictureController {
     @GetMapping("/get/vo")
     public BaseResponse<PictureVO> getPictureVOById(long id, HttpServletRequest request) {
         ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR);
-        // 查询数据库
-        Picture picture = pictureService.getById(id);
-        ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR);
-        // 空间的图片，需要校验权限
-        Space space = null;
-        Long spaceId = picture.getSpaceId();
-        if (spaceId != null) {
-            boolean hasPermission = StpKit.SPACE.hasPermission(SpaceUserPermissionConstant.PICTURE_VIEW);
-            ThrowUtils.throwIf(!hasPermission, ErrorCode.NO_AUTH_ERROR);
-            space = spaceService.getById(spaceId);
-            ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
-        }
-        // 获取权限列表
-        User loginUser = userService.getLoginUser(request);
-        List<String> permissionList = spaceUserAuthManager.getPermissionList(space, loginUser);
+        User loginUser = getLoginUserOrNull(request);
+        Picture picture = pictureAccessService.checkPictureAccess(id, loginUser);
         PictureVO pictureVO = pictureService.getPictureVO(picture, request);
-        pictureVO.setPermissionList(permissionList);
-        // 获取封装类
+        pictureVO.setPermissionList(pictureAccessService.getPermissionList(picture, loginUser));
+        // 只有成功生成详情响应时才计浏览，列表、管理员查询不会调用此方法。
+        pictureStatsService.recordView(id, request, loginUser);
         return ResultUtils.success(pictureVO);
+    }
+
+    /**
+     * 下载图片。鉴权成功后从 COS 流式发送文件。
+     */
+    @GetMapping("/download")
+    public void downloadPicture(long id, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR);
+        User loginUser = getLoginUserOrNull(request);
+        pictureDownloadService.downloadPicture(id, request, response, loginUser);
+    }
+
+    private User getLoginUserOrNull(HttpServletRequest request) {
+        try {
+            return userService.getLoginUser(request);
+        } catch (BusinessException e) {
+            if (e.getCode() == ErrorCode.NOT_LOGIN_ERROR.getCode()) {
+                return null;
+            }
+            throw e;
+        }
     }
 
 

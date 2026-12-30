@@ -13,14 +13,14 @@ export const formatSize = (size?: number) => {
 
 /**
  * 下载图片
- * @param url 图片下载地址
+ * @param source 图片下载地址或后端返回的文件 Blob
  * @param fileName 要保存为的文件名
  */
-export function downloadImage(url?: string, fileName?: string) {
-  if (!url) {
+export function downloadImage(source?: string | Blob, fileName?: string) {
+  if (!source) {
     return
   }
-  saveAs(url, fileName)
+  saveAs(source, fileName)
 }
 
 /**

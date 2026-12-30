@@ -46,6 +46,12 @@
             <a-descriptions-item label="大小">
               {{ formatSize(picture.picSize) }}
             </a-descriptions-item>
+            <a-descriptions-item label="浏览量">
+              {{ picture.viewCount ?? 0 }}
+            </a-descriptions-item>
+            <a-descriptions-item label="下载量">
+              {{ picture.downloadCount ?? 0 }}
+            </a-descriptions-item>
             <a-descriptions-item label="主色调">
               <a-space>
                 {{ picture.picColor ?? '-' }}
@@ -90,7 +96,7 @@
                 收藏 {{ picture.favoriteCount ?? 0 }}
               </a-button>
             </template>
-            <a-button type="primary" @click="doDownload">
+            <a-button type="primary" :loading="downloadLoading" @click="doDownload">
               免费下载
               <template #icon>
                 <DownloadOutlined />
@@ -121,7 +127,11 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { deletePictureUsingPost, getPictureVoByIdUsingGet } from '@/api/pictureController'
+import {
+  deletePictureUsingPost,
+  downloadPictureUsingGet,
+  getPictureVoByIdUsingGet,
+} from '@/api/pictureController'
 import {
   favoritePictureUsingPost,
   getPictureInteractionStatusUsingGet,
@@ -149,6 +159,7 @@ const picture = ref<API.PictureVO>({})
 const loginUserStore = useLoginUserStore()
 const likeLoading = ref(false)
 const favoriteLoading = ref(false)
+const downloadLoading = ref(false)
 
 // 通用权限检查函数
 function createPermissionChecker(permission: string) {
@@ -187,9 +198,32 @@ const doDelete = async () => {
     message.error('删除失败')
   }
 }
-// 处理下载
-const doDownload = () => {
-  downloadImage(picture.value.url)
+// 通过后端完成权限校验和 COS 下载，成功接收文件后更新展示计数
+const doDownload = async () => {
+  const pictureId = picture.value.id
+  if (pictureId === undefined || downloadLoading.value) {
+    return
+  }
+  downloadLoading.value = true
+  try {
+    const res = await downloadPictureUsingGet({ id: pictureId })
+    const blob = res.data
+    if (blob.type.includes('application/json')) {
+      const error = JSON.parse(await blob.text())
+      throw new Error(error.message || '下载失败')
+    }
+    const fileName = `${picture.value.name || `picture-${pictureId}`}.${picture.value.picFormat || 'jpg'}`
+    downloadImage(blob, fileName)
+    if (res.headers['x-download-counted'] === 'true') {
+      picture.value.downloadCount = (picture.value.downloadCount ?? 0) + 1
+    }
+    message.success('下载成功')
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : '未知错误'
+    message.error('下载失败：' + errorMessage)
+  } finally {
+    downloadLoading.value = false
+  }
 }
 
 type InteractionType = 'like' | 'favorite'
@@ -261,8 +295,9 @@ const fetchPictureInteractionStatus = async (pictureId: number) => {
 // 获取图片详情
 const fetchPictureDetail = async () => {
   try {
-    const pictureId = Number(props.id)
-    if (!Number.isFinite(pictureId)) {
+    // 雪花 ID 超出 JavaScript 安全整数范围，必须按字符串传递，避免精度丢失
+    const pictureId = String(props.id ?? '')
+    if (!/^[1-9]\d*$/.test(pictureId)) {
       message.error('图片 id 无效')
       return
     }

@@ -136,6 +136,16 @@ public class Picture implements Serializable {
     private Long favoriteCount = 0L;
 
     /**
+     * 浏览量
+     */
+    private Long viewCount = 0L;
+
+    /**
+     * 下载量
+     */
+    private Long downloadCount = 0L;
+
+    /**
      * 图片主色调
      */
     private String picColor;
